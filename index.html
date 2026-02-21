@@ -455,8 +455,8 @@
 // ════════════════════════════════
 //  CONFIG — 替換為你的 Supabase 資訊
 // ════════════════════════════════
-const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+const SUPABASE_URL = 'https://cjcqplqnhhzuyaetwwns.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqY3FwbHFuaGh6dXlhZXR3d25zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE2NTgxMzcsImV4cCI6MjA4NzIzNDEzN30.lSArVojzsiPsBsU2Y_0ELketGbwDquUa_jVX5U8ds4Y';
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -581,7 +581,8 @@ async function identifyBird(dataUrl, mimeType) {
       document.getElementById('identificationMethod').value = '手動';
     } else {
       statusEl.className = 'ai-status show error';
-      statusEl.innerHTML = `<span>❌ AI 辨識失敗：${data.error || '未知錯誤'}，請手動輸入</span>`;
+      statusEl.innerHTML = 
+      `<span>❌ AI 辨識失敗：${data.error || '未知錯誤'}，請手動輸入</span>`;
       document.getElementById('identificationMethod').value = '手動';
     }
   } catch (err) {
