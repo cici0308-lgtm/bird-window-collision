@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>城市飛羽 — 鳥窗殺通報平台</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --primary: #2d6a4f;
+      --primary-light: #40916c;
+      --primary-pale: #d8f3dc;
+      --accent: #f4a261;
+      --danger: #e76f51;
+      --bg: #f8faf8;
+      --card: #ffffff;
+      --text: #1b2d1e;
+      --muted: #6b7c6d;
+      --border: #d0e4d4;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(45,106,79,.10);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+    /* ── NAV ── */
+    nav {
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 60px;
+      position: sticky; top: 0; z-index: 1000;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    }
+    .nav-brand { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: .5rem; }
+    .nav-brand span { font-size: 1.5rem; }
+    .nav-links { display: flex; gap: .5rem; }
+    .nav-links a {
+      color: rgba(255,255,255,.85); text-decoration: none;
+      padding: .4rem .9rem; border-radius: 20px;
+      font-size: .9rem; transition: all .2s;
+    }
+    .nav-links a:hover, .nav-links a.active { background: rgba(255,255,255,.2); color: #fff; }
+
+    /* ── SECTIONS ── */
+    .section { display: none; max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .section.active { display: block; }
+
+    /* ── HERO ── */
+    .hero {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: #fff; text-align: center; padding: 4rem 2rem;
+      border-radius: var(--radius); margin-bottom: 2rem;
+      position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content: '🪟🐦🪟';
+      position: absolute; font-size: 8rem;
+      opacity: .05; top: -1rem; right: -1rem;
+    }
+    .hero h1 { font-size: 2.2rem; margin-bottom: .5rem; }
+    .hero p { font-size: 1.05rem; opacity: .9; max-width: 600px; margin: 0 auto 1.5rem; }
+    .btn { display: inline-block; padding: .7rem 1.8rem; border-radius: 25px; font-size: 1rem; font-weight: 600; cursor: pointer; border: none; transition: all .2s; text-decoration: none; }
+    .btn-white { background: #fff; color: var(--primary); }
+    .btn-white:hover { background: var(--primary-pale); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { opacity: .9; }
+
+    /* ── STATS ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 1.5rem; text-align: center;
+      box-shadow: var(--shadow); border: 1px solid var(--border);
+    }
+    .stat-number { font-size: 2.5rem; font-weight: 800; color: var(--primary); }
+    .stat-label { color: var(--muted); font-size: .9rem; margin-top: .2rem; }
+
+    /* ── KNOWLEDGE ── */
+    .knowledge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; margin-bottom: 2rem; }
+    .knowledge-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 1.5rem; box-shadow: var(--shadow); border: 1px solid var(--border);
+    }
+    .knowledge-card .icon { font-size: 2rem; margin-bottom: .8rem; }
+    .knowledge-card h3 { color: var(--primary); margin-bottom: .5rem; }
+    .knowledge-card p { color: var(--muted); font-size: .9rem; }
+
+    /* ── FORM ── */
+    .form-card { background: var(--card); border-radius: var(--radius); padding: 2rem; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-full { grid-column: 1 / -1; }
+    .form-group { display: flex; flex-direction: column; gap: .4rem; }
+    label { font-size: .9rem; font-weight: 600; color: var(--text); }
+    label .optional { font-weight: 400; color: var(--muted); }
+    input[type=text], input[type=datetime-local], select, textarea {
+      padding: .6rem .9rem; border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: .95rem; font-family: inherit; background: #fff;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(45,106,79,.12);
+    }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* ── PHOTO UPLOAD ── */
+    .upload-area {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      padding: 2rem; text-align: center; cursor: pointer;
+      transition: all .2s; position: relative;
+    }
+    .upload-area:hover { border-color: var(--primary); background: var(--primary-pale); }
+    .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .upload-area .upload-icon { font-size: 2.5rem; }
+    .upload-area p { color: var(--muted); font-size: .9rem; margin-top: .5rem; }
+    #photoPreview { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; display: none; margin-top: 1rem; }
+
+    /* ── AI STATUS ── */
+    .ai-status {
+      padding: .5rem 1rem; border-radius: 8px; font-size: .9rem;
+      display: none; margin-top: .5rem; align-items: center; gap: .5rem;
+    }
+    .ai-status.show { display: flex; }
+    .ai-status.success { background: #d1fae5; color: #065f46; }
+    .ai-status.error { background: #fee2e2; color: #991b1b; }
+    .ai-status.loading { background: #fef3c7; color: #92400e; }
+    .ai-timer { font-weight: 700; font-size: 1rem; }
+    .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── GPS ── */
+    .gps-row { display: flex; gap: .5rem; align-items: flex-end; }
+    .gps-row input { flex: 1; }
+    .btn-gps { padding: .6rem 1rem; font-size: .85rem; white-space: nowrap; border-radius: 8px; border: none; cursor: pointer; background: var(--primary-pale); color: var(--primary); font-weight: 600; transition: all .2s; }
+    .btn-gps:hover { background: var(--primary); color: #fff; }
+
+    /* ── SUBMIT ── */
+    .submit-row { text-align: center; margin-top: 1.5rem; }
+    #submitBtn { padding: .8rem 3rem; font-size: 1.05rem; border-radius: 25px; border: none; cursor: pointer; background: var(--primary); color: #fff; font-weight: 700; transition: all .2s; }
+    #submitBtn:hover { background: var(--primary-light); }
+    #submitBtn:disabled { opacity: .6; cursor: not-allowed; }
+    .submit-msg { margin-top: .8rem; font-size: .9rem; }
+    .submit-msg.success { color: var(--primary); }
+    .submit-msg.error { color: var(--danger); }
+
+    /* ── MAP ── */
+    #map { height: 480px; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .map-legend { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1rem; }
+    .legend-item { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
+    .legend-dot { width: 14px; height: 14px; border-radius: 50%; }
+
+    /* ── DB TABLE ── */
+    .db-controls { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .db-controls input, .db-controls select { flex: 1; min-width: 150px; }
+    .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    th { background: var(--primary); color: #fff; padding: .7rem 1rem; text-align: left; }
+    td { padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
+    tr:hover td { background: var(--primary-pale); }
+    .badge {
+      display: inline-block; padding: .2rem .6rem; border-radius: 12px;
+      font-size: .78rem; font-weight: 600;
+    }
+    .badge-dead { background: #fee2e2; color: #991b1b; }
+    .badge-stunned { background: #fef3c7; color: #92400e; }
+    .badge-escaped { background: #d1fae5; color: #065f46; }
+    .badge-unknown { background: #e5e7eb; color: #4b5563; }
+    .photo-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; cursor: pointer; }
+
+    /* ── FOOTER ── */
+    footer { text-align: center; padding: 2rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--border); margin-top: 3rem; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 640px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: 1fr; }
+      nav { padding: 0 1rem; }
+      .nav-brand { font-size: 1rem; }
+      .nav-links a { padding: .3rem .6rem; font-size: .8rem; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand"><span>🐦</span> 城市飛羽</div>
+  <div class="nav-links">
+    <a href="#" class="active" onclick="showSection('home',this)">首頁</a>
+    <a href="#" onclick="showSection('report',this)">通報</a>
+    <a href="#" onclick="showSection('map',this)">地圖</a>
+    <a href="#" onclick="showSection('database',this)">資料庫</a>
+  </div>
+</nav>
+
+<!-- ══════════ HOME ══════════ -->
+<div id="home" class="section active">
+
+  <div class="hero">
+    <h1>🐦 城市飛羽 — 鳥窗殺通報平台</h1>
+    <p>每年全球有數十億隻鳥死於玻璃窗碰撞。<br>你的每一筆通報，都是守護鳥類的重要一步。</p>
+    <a href="#" class="btn btn-white" onclick="showSection('report',null)">立即通報</a>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-number" id="statTotal">—</div>
+      <div class="stat-label">📋 累計通報筆數</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="statSpecies">—</div>
+      <div class="stat-label">🦜 記錄鳥種數</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="statLocations">—</div>
+      <div class="stat-label">📍 通報地點數</div>
+    </div>
+  </div>
+
+  <div class="knowledge-grid">
+    <div class="knowledge-card">
+      <div class="icon">💀</div>
+      <h3>問題有多嚴重？</h3>
+      <p>保守估計，美國每年有 6 億隻鳥死於窗殺，是造成鳥類死亡的第二大人為因素，僅次於貓捕食。台灣的確切數字尚在研究中。</p>
+    </div>
+    <div class="knowledge-card">
+      <div class="icon">🪟</div>
+      <h3>為何鳥撞玻璃？</h3>
+      <p>鳥類無法辨識玻璃，透明玻璃像空氣，反射玻璃像天空或樹叢。在高速飛行中，鳥來不及反應，造成碰撞。</p>
+    </div>
+    <div class="knowledge-card">
+      <div class="icon">⏰</div>
+      <h3>哪個時段最危險？</h3>
+      <p>日出後 2 小時與日落前 2 小時為遷徙高峰期，窗殺事件最為頻繁。繁殖季（春季）與遷徙季（秋季）更需特別注意。</p>
+    </div>
+    <div class="knowledge-card">
+      <div class="icon">🛡️</div>
+      <h3>如何預防窗殺？</h3>
+      <p>在玻璃外側貼上間距 5cm×10cm 以內的標記（點、線或特殊膠帶）、使用鳥類友善玻璃、外掛窗網，或降低室內明亮度。</p>
+    </div>
+    <div class="knowledge-card">
+      <div class="icon">🤕</div>
+      <h3>發現受傷鳥怎麼辦？</h3>
+      <p>輕放在紙箱內靜置陰涼處，勿餵食或餵水，儘速聯絡當地野鳥救傷單位（各縣市農業局或野鳥學會）。</p>
+    </div>
+    <div class="knowledge-card">
+      <div class="icon">📊</div>
+      <h3>資料的重要性</h3>
+      <p>系統化的通報資料可幫助研究人員找出危險熱點、高風險建築與時間，進而推動政策改善與建築設計規範。</p>
+    </div>
+  </div>
+
+  <p style="text-align:center;color:var(--muted);font-size:.85rem;">製作團隊：荒野宜蘭親子團一團 — 城市飛羽</p>
+</div>
+
+<!-- ══════════ REPORT ══════════ -->
+<div id="report" class="section">
+  <h2 style="margin-bottom:1.5rem;color:var(--primary);">📝 鳥窗殺通報表單</h2>
+  <div class="form-card">
+    <form id="reportForm">
+      <div class="form-grid">
+
+        <!-- 照片上傳 -->
+        <div class="form-group form-full">
+          <label>📷 事件照片</label>
+          <div class="upload-area" id="uploadArea">
+            <input type="file" id="photoInput" accept="image/*" onchange="handlePhoto(this)">
+            <div class="upload-icon">📁</div>
+            <p>點擊或拖曳上傳照片（支援 JPG / PNG / WEBP）</p>
+          </div>
+          <img id="photoPreview" alt="照片預覽" />
+          <!-- AI 辨識狀態 -->
+          <div class="ai-status loading" id="aiStatus">
+            <div class="spinner"></div>
+            <span id="aiStatusText">AI 辨識中…</span>
+            <span class="ai-timer" id="aiTimer"></span>
+          </div>
+        </div>
+
+        <!-- 事發位置 -->
+        <div class="form-group form-full">
+          <label>📍 事發位置 <span style="color:var(--danger)">*</span></label>
+          <input type="text" id="location" placeholder="例：宜蘭市復興路 100 號" required />
+        </div>
+
+        <!-- GPS -->
+        <div class="form-group">
+          <label>🛰️ 緯度（GPS）</label>
+          <div class="gps-row">
+            <input type="text" id="latitude" placeholder="自動抓取或手動輸入" />
+            <button type="button" class="btn-gps" onclick="getGPS()">📡 抓取 GPS</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>🛰️ 經度（GPS）</label>
+          <input type="text" id="longitude" placeholder="自動抓取或手動輸入" />
+        </div>
+
+        <!-- 事件時間 -->
+        <div class="form-group">
+          <label>🕐 事件時間 <span style="color:var(--danger)">*</span></label>
+          <input type="datetime-local" id="eventTime" required />
+        </div>
+
+        <!-- 窗殺類型 -->
+        <div class="form-group">
+          <label>⚠️ 窗殺類型 <span style="color:var(--danger)">*</span></label>
+          <select id="collisionType" required>
+            <option value="">請選擇…</option>
+            <option value="死亡">死亡</option>
+            <option value="暈眩後逃生">暈眩後逃生</option>
+            <option value="受傷">受傷</option>
+            <option value="不明">不明</option>
+          </select>
+        </div>
+
+        <!-- 鳥類名稱 -->
+        <div class="form-group">
+          <label>🦜 鳥類名稱 <span style="color:var(--danger)">*</span></label>
+          <input type="text" id="birdName" placeholder="AI 辨識或手動輸入" required />
+        </div>
+
+        <!-- 辨識方式 -->
+        <div class="form-group">
+          <label>🤖 辨識方式 <span style="color:var(--danger)">*</span></label>
+          <select id="identificationMethod" required>
+            <option value="手動">手動</option>
+            <option value="AI">AI</option>
+          </select>
+        </div>
+
+        <!-- 建築物類型 -->
+        <div class="form-group">
+          <label>🏢 建築物類型 <span style="color:var(--danger)">*</span></label>
+          <select id="buildingType" required>
+            <option value="">請選擇…</option>
+            <option value="住宅">住宅</option>
+            <option value="辦公大樓">辦公大樓</option>
+            <option value="學校">學校</option>
+            <option value="商業建築">商業建築</option>
+            <option value="政府機關">政府機關</option>
+            <option value="公共設施">公共設施</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+
+        <!-- 玻璃特性 -->
+        <div class="form-group">
+          <label>🪟 玻璃特性 <span style="color:var(--danger)">*</span></label>
+          <select id="glassType" required>
+            <option value="">請選擇…</option>
+            <option value="透明玻璃">透明玻璃</option>
+            <option value="反射玻璃">反射玻璃</option>
+            <option value="磨砂玻璃">磨砂玻璃</option>
+            <option value="貼膜玻璃">貼膜玻璃</option>
+            <option value="不明">不明</option>
+          </select>
+        </div>
+
+        <!-- 天氣 -->
+        <div class="form-group">
+          <label>🌤️ 天氣 <span style="color:var(--danger)">*</span></label>
+          <select id="weather" required>
+            <option value="">請選擇…</option>
+            <option value="晴天">晴天</option>
+            <option value="多雲">多雲</option>
+            <option value="陰天">陰天</option>
+            <option value="雨天">雨天</option>
+            <option value="霧">霧</option>
+          </select>
+        </div>
+
+        <!-- 通報者 -->
+        <div class="form-group">
+          <label>👤 通報者 <span class="optional">（選填）</span></label>
+          <input type="text" id="reporter" placeholder="暱稱或姓名" />
+        </div>
+
+        <!-- 備註 -->
+        <div class="form-group form-full">
+          <label>📝 備註 <span class="optional">（選填）</span></label>
+          <textarea id="notes" placeholder="補充說明…"></textarea>
+        </div>
+
+      </div>
+
+      <div class="submit-row">
+        <button type="submit" id="submitBtn">🚀 送出通報</button>
+        <div class="submit-msg" id="submitMsg"></div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════ MAP ══════════ -->
+<div id="map-section" class="section">
+  <h2 style="margin-bottom:1rem;color:var(--primary);">🗺️ 通報事件地圖</h2>
+  <div id="map"></div>
+  <div class="map-legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#dc2626"></div>死亡</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>暈眩後逃生</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>受傷</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#6b7280"></div>不明</div>
+  </div>
+</div>
+
+<!-- ══════════ DATABASE ══════════ -->
+<div id="database" class="section">
+  <h2 style="margin-bottom:1rem;color:var(--primary);">🗂️ 通報資料庫</h2>
+  <div class="db-controls">
+    <input type="text" id="searchInput" placeholder="🔍 搜尋地點、鳥名…" oninput="filterRecords()" />
+    <select id="filterType" onchange="filterRecords()">
+      <option value="">所有類型</option>
+      <option value="死亡">死亡</option>
+      <option value="暈眩後逃生">暈眩後逃生</option>
+      <option value="受傷">受傷</option>
+      <option value="不明">不明</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table id="recordTable">
+      <thead>
+        <tr>
+          <th>照片</th>
+          <th>時間</th>
+          <th>地點</th>
+          <th>鳥種</th>
+          <th>類型</th>
+          <th>辨識</th>
+          <th>建築</th>
+          <th>天氣</th>
+          <th>通報者</th>
+        </tr>
+      </thead>
+      <tbody id="recordBody">
+        <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:2rem">載入中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<footer>
+  © 2025 荒野宜蘭親子團一團 — 城市飛羽 ｜ 守護台灣的鳥類朋友
+</footer>
+
+<!-- ── Scripts ── -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ════════════════════════════════
+//  CONFIG — 替換為你的 Supabase 資訊
+// ════════════════════════════════
+const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ════════════════════════════════
+//  NAV
+// ════════════════════════════════
+function showSection(id, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  const sectionId = id === 'map' ? 'map-section' : id;
+  document.getElementById(sectionId).classList.add('active');
+  if (el) el.classList.add('active');
+  if (id === 'map') { setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 100); }
+  if (id === 'database') loadRecords();
+}
+
+// ════════════════════════════════
+//  DATETIME DEFAULT
+// ════════════════════════════════
+window.addEventListener('load', () => {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  document.getElementById('eventTime').value = now.toISOString().slice(0, 16);
+  updateStats();
+  loadRecords();
+  initLeafletMap();
+});
+
+// ════════════════════════════════
+//  GPS
+// ════════════════════════════════
+function getGPS() {
+  if (!navigator.geolocation) { alert('此瀏覽器不支援 GPS 定位'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      document.getElementById('latitude').value = pos.coords.latitude.toFixed(6);
+      document.getElementById('longitude').value = pos.coords.longitude.toFixed(6);
+    },
+    err => alert('GPS 取得失敗：' + err.message)
+  );
+}
+
+// ════════════════════════════════
+//  PHOTO & AI
+// ════════════════════════════════
+let photoFile = null;
+let aiTimerInterval = null;
+
+function handlePhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  photoFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const preview = document.getElementById('photoPreview');
+    preview.src = e.target.result;
+    preview.style.display = 'block';
+    document.getElementById('uploadArea').style.borderColor = 'var(--primary)';
+    identifyBird(e.target.result, file.type);
+  };
+  reader.readAsDataURL(file);
+}
+
+function setAiStatus(type, text) {
+  const el = document.getElementById('aiStatus');
+  const textEl = document.getElementById('aiStatusText');
+  const timerEl = document.getElementById('aiTimer');
+  el.className = 'ai-status show ' + (type === 'success' ? 'success' : 'error');
+  // Remove spinner if not loading
+  el.innerHTML = `<span>${text}</span>`;
+}
+
+async function identifyBird(dataUrl, mimeType) {
+  const statusEl = document.getElementById('aiStatus');
+  const textEl = document.getElementById('aiStatusText');
+  const timerEl = document.getElementById('aiTimer');
+
+  // Reset
+  if (aiTimerInterval) clearInterval(aiTimerInterval);
+  statusEl.className = 'ai-status show loading';
+  statusEl.innerHTML = `<div class="spinner"></div><span id="aiStatusText">AI 辨識中…</span><span class="ai-timer" id="aiTimer">15</span>`;
+
+  let seconds = 15;
+  aiTimerInterval = setInterval(() => {
+    seconds--;
+    const t = document.getElementById('aiTimer');
+    if (t) t.textContent = seconds;
+    if (seconds <= 0) clearInterval(aiTimerInterval);
+  }, 1000);
+
+  // Extract base64
+  const base64 = dataUrl.split(',')[1];
+
+  // 15-second frontend timeout
+  const controller = new AbortController();
+  const frontendTimeout = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const res = await fetch('/api/identify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: base64, mimeType }),
+      signal: controller.signal
+    });
+    clearTimeout(frontendTimeout);
+    clearInterval(aiTimerInterval);
+
+    const data = await res.json();
+
+    if (data.status === '成功') {
+      statusEl.className = 'ai-status show success';
+      statusEl.innerHTML = `<span>✅ AI 辨識成功：<strong>${data.birdName}</strong></span>`;
+      document.getElementById('birdName').value = data.birdName;
+      document.getElementById('identificationMethod').value = 'AI';
+    } else if (data.status === '無法辨識') {
+      statusEl.className = 'ai-status show error';
+      statusEl.innerHTML = `<span>⚠️ 無法辨識鳥種，請手動輸入</span>`;
+      document.getElementById('identificationMethod').value = '手動';
+    } else if (data.status === '逾時') {
+      statusEl.className = 'ai-status show error';
+      statusEl.innerHTML = `<span>⏱️ AI 辨識逾時，已切換為手動輸入</span>`;
+      document.getElementById('identificationMethod').value = '手動';
+    } else {
+      statusEl.className = 'ai-status show error';
+      statusEl.innerHTML = `<span>❌ AI 辨識失敗：${data.error || '未知錯誤'}，請手動輸入</span>`;
+      document.getElementById('identificationMethod').value = '手動';
+    }
+  } catch (err) {
+    clearTimeout(frontendTimeout);
+    clearInterval(aiTimerInterval);
+    const isTimeout = err.name === 'AbortError';
+    statusEl.className = 'ai-status show error';
+    statusEl.innerHTML = isTimeout
+      ? `<span>⏱️ 前端逾時（15 秒），請手動輸入鳥名</span>`
+      : `<span>❌ 網路錯誤：${err.message}，請手動輸入</span>`;
+    document.getElementById('identificationMethod').value = '手動';
+  }
+}
+
+// ════════════════════════════════
+//  FORM SUBMIT
+// ════════════════════════════════
+document.getElementById('reportForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('submitBtn');
+  const msg = document.getElementById('submitMsg');
+  btn.disabled = true;
+  btn.textContent = '上傳中…';
+  msg.className = 'submit-msg';
+  msg.textContent = '';
+
+  try {
+    let photoUrl = null;
+
+    // Upload photo
+    if (photoFile) {
+      const ext = photoFile.name.split('.').pop();
+      const filename = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error: upErr } = await sb.storage.from('bird-photos').upload(filename, photoFile);
+      if (upErr) throw new Error('照片上傳失敗：' + upErr.message);
+      const { data: urlData } = sb.storage.from('bird-photos').getPublicUrl(filename);
+      photoUrl = urlData.publicUrl;
+    }
+
+    // Insert record
+    const record = {
+      event_time: document.getElementById('eventTime').value,
+      location: document.getElementById('location').value,
+      latitude: parseFloat(document.getElementById('latitude').value) || null,
+      longitude: parseFloat(document.getElementById('longitude').value) || null,
+      collision_type: document.getElementById('collisionType').value,
+      bird_name: document.getElementById('birdName').value,
+      identification_method: document.getElementById('identificationMethod').value,
+      building_type: document.getElementById('buildingType').value,
+      glass_type: document.getElementById('glassType').value,
+      weather: document.getElementById('weather').value,
+      reporter: document.getElementById('reporter').value || null,
+      notes: document.getElementById('notes').value || null,
+      photo_url: photoUrl
+    };
+
+    const { error: insErr } = await sb.from('bird_reports').insert(record);
+    if (insErr) throw new Error('資料儲存失敗：' + insErr.message);
+
+    msg.className = 'submit-msg success';
+    msg.textContent = '✅ 通報成功！感謝你的貢獻。';
+    document.getElementById('reportForm').reset();
+    photoFile = null;
+    document.getElementById('photoPreview').style.display = 'none';
+    document.getElementById('aiStatus').className = 'ai-status';
+    // Reset datetime
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    document.getElementById('eventTime').value = now.toISOString().slice(0, 16);
+    updateStats();
+  } catch (err) {
+    msg.className = 'submit-msg error';
+    msg.textContent = '❌ ' + err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🚀 送出通報';
+  }
+});
+
+// ════════════════════════════════
+//  STATS
+// ════════════════════════════════
+async function updateStats() {
+  const { data } = await sb.from('bird_reports').select('bird_name, location');
+  if (!data) return;
+  document.getElementById('statTotal').textContent = data.length;
+  document.getElementById('statSpecies').textContent = new Set(data.map(r => r.bird_name)).size;
+  document.getElementById('statLocations').textContent = new Set(data.map(r => r.location)).size;
+}
+
+// ════════════════════════════════
+//  DATABASE TABLE
+// ════════════════════════════════
+let allRecords = [];
+
+async function loadRecords() {
+  const { data } = await sb.from('bird_reports').select('*').order('event_time', { ascending: false });
+  allRecords = data || [];
+  renderTable(allRecords);
+}
+
+function filterRecords() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const type = document.getElementById('filterType').value;
+  const filtered = allRecords.filter(r => {
+    const matchSearch = !search ||
+      (r.location || '').toLowerCase().includes(search) ||
+      (r.bird_name || '').toLowerCase().includes(search);
+    const matchType = !type || r.collision_type === type;
+    return matchSearch && matchType;
+  });
+  renderTable(filtered);
+}
+
+function renderTable(records) {
+  const tbody = document.getElementById('recordBody');
+  if (!records.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:2rem">暫無資料</td></tr>';
+    return;
+  }
+  const badgeClass = { '死亡': 'badge-dead', '暈眩後逃生': 'badge-stunned', '受傷': 'badge-stunned', '不明': 'badge-unknown' };
+  tbody.innerHTML = records.map(r => `
+    <tr>
+      <td>${r.photo_url ? `<img class="photo-thumb" src="${r.photo_url}" onclick="window.open('${r.photo_url}','_blank')" title="點擊放大">` : '—'}</td>
+      <td>${r.event_time ? r.event_time.slice(0,16).replace('T',' ') : '—'}</td>
+      <td>${r.location || '—'}</td>
+      <td>${r.bird_name || '—'}</td>
+      <td><span class="badge ${badgeClass[r.collision_type] || 'badge-unknown'}">${r.collision_type || '—'}</span></td>
+      <td>${r.identification_method || '—'}</td>
+      <td>${r.building_type || '—'}</td>
+      <td>${r.weather || '—'}</td>
+      <td>${r.reporter || '—'}</td>
+    </tr>
+  `).join('');
+}
+
+// ════════════════════════════════
+//  LEAFLET MAP
+// ════════════════════════════════
+let leafletMap = null;
+
+async function initLeafletMap() {
+  leafletMap = L.map('map').setView([23.9, 121.0], 8);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19
+  }).addTo(leafletMap);
+
+  const colorMap = { '死亡': '#dc2626', '暈眩後逃生': '#f59e0b', '受傷': '#f97316', '不明': '#6b7280' };
+
+  const { data } = await sb.from('bird_reports').select('*').not('latitude', 'is', null).not('longitude', 'is', null);
+  if (!data) return;
+
+  data.forEach(r => {
+    const color = colorMap[r.collision_type] || '#6b7280';
+    const marker = L.circleMarker([r.latitude, r.longitude], {
+      radius: 9, fillColor: color, color: '#fff',
+      weight: 2, opacity: 1, fillOpacity: 0.88
+    }).addTo(leafletMap);
+
+    marker.bindPopup(`
+      <div style="min-width:180px;font-size:.9rem">
+        ${r.photo_url ? `<img src="${r.photo_url}" style="width:100%;border-radius:6px;margin-bottom:.5rem">` : ''}
+        <strong>${r.bird_name || '未知鳥種'}</strong><br>
+        📍 ${r.location || '—'}<br>
+        ⚠️ ${r.collision_type || '—'}<br>
+        🕐 ${r.event_time ? r.event_time.slice(0,16).replace('T',' ') : '—'}<br>
+        🏢 ${r.building_type || '—'}<br>
+        👤 ${r.reporter || '匿名'}
+      </div>
+    `);
+  });
+}
+</script>
+</body>
+</html>
